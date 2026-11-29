@@ -32,10 +32,17 @@ registry: [`KMP-ChatContract/docs/README.md`](../../KMP-ChatContract/docs/README
 
 ---
 
-## 3. Technical Design Documents (EGM)
+## 3. Architecture Decision Records (ADRs)
+
+| ADR | Date | Status | Target Modules | Summary |
+|-----|------|--------|----------------|---------|
+| [**0001 — $0 Hybrid Free-Tier Production Deployment (CHAT-26)**](./adr/0001-gcp-managed-free-tier-deployment.md) | 2026-11-29 | `Accepted` | `:app`, `:chat`, infra, CI/CD, `Android-ChatApp` | GCP Always Free `e2-micro` + Caddy + 24 MB local Redis + Neon/CloudAMQP/Brevo + GHCR deploy + signed R8 Android APK. |
+
+---
+
+## 4. Technical Design Documents
 
 | Design Document                                                                                                                  | Date       | Status        | Target Modules                                   | Linked Archify Specs                                                                                                       | Summary                                                                                                                                            |
 |----------------------------------------------------------------------------------------------------------------------------------|------------|---------------|--------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------|
 | [**6-Digit OTP Email Verification & Password Reset**](../../KMP-ChatContract/docs/designs/otp-email-verification.md)             | 2026-11-12 | `Implemented` | `:user`, `:notification`                         | [Contract Flow Spec](../../KMP-ChatContract/docs/architecture/specifications/flows/otp-verification.sequence.archify.json) | Cross-repo migration from email deep links to 6-digit OTP backed purely by Redisson.                                                               |
 | [**Local E2E Harness & Service CLI (A4)**](../../Android-ChatApp/docs/designs/local-e2e-harness.md)                              | 2026-11-15 | `Implemented` | `:app` (infra & `e2e` profile)                   | —                                                                                                                          | Docker Compose (`postgres`, `redis`, `rabbitmq`, `mailpit`) and `application-e2e.yaml` backend setup for cross-repo Tier 3 E2E verification.       |
-| [**$0 Hybrid Free-Tier Production Deployment & Live Release Pipeline (CHAT-26)**](./designs/gcp-managed-free-tier-deployment.md) | 2026-11-29 | `Accepted`    | `:app`, `:chat`, infra, CI/CD, `Android-ChatApp` | —                                                                                                                          | GCP Always Free `e2-micro` + Caddy + 24 MB local Redis + Neon/CloudAMQP/Brevo + GHCR airlocked deploy + signed R8 Android GitHub Release pipeline. |
