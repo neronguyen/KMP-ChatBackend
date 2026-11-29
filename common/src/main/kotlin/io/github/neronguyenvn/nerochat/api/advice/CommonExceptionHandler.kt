@@ -6,6 +6,7 @@ import io.github.neronguyenvn.nerochat.contract.error.ApiErrorDto
 import io.github.neronguyenvn.nerochat.contract.error.CommonServerError
 import io.github.neronguyenvn.nerochat.domain.exception.RateLimitExceededException
 import io.github.neronguyenvn.nerochat.domain.exception.UnauthorizedException
+import jakarta.servlet.ServletException
 import org.slf4j.LoggerFactory
 import org.springframework.beans.TypeMismatchException
 import org.springframework.core.Ordered
@@ -14,6 +15,7 @@ import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.http.converter.HttpMessageNotReadableException
+import org.springframework.web.ErrorResponse
 import org.springframework.web.ErrorResponseException
 import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.web.bind.MissingServletRequestParameterException
@@ -123,18 +125,31 @@ class CommonExceptionHandler {
     }
 
     @ExceptionHandler(ErrorResponseException::class)
-    fun onErrorResponse(
-        ex: ErrorResponseException
+    fun onErrorResponse(exception: ErrorResponseException): ResponseEntity<ApiErrorDto> =
+        buildErrorResponse(errorResponse = exception, cause = exception)
+
+    @ExceptionHandler(ServletException::class)
+    fun onServletException(exception: ServletException): ResponseEntity<ApiErrorDto> =
+        if (exception is ErrorResponse) {
+            buildErrorResponse(errorResponse = exception, cause = exception)
+        } else {
+            onUnhandledException(exception)
+        }
+
+    private fun buildErrorResponse(
+        errorResponse: ErrorResponse,
+        cause: Exception
     ): ResponseEntity<ApiErrorDto> {
-        val statusCode = ex.statusCode
+        val statusCode = errorResponse.statusCode
         val isClientError = statusCode.is4xxClientError
         val error = if (isClientError) CommonServerError.BadRequest else CommonServerError.InternalServerError
-        val message = if (isClientError) ex.body.detail ?: "Invalid request" else "An unexpected error occurred"
+        val message =
+            if (isClientError) errorResponse.body.detail ?: "Invalid request" else "An unexpected error occurred"
 
         if (isClientError) {
-            log.warn("Spring MVC 4xx error ({}): {}", statusCode.value(), ex.message)
+            log.warn("Spring MVC 4xx error ({}): {}", statusCode.value(), cause.message)
         } else {
-            log.error("Spring MVC 5xx error ({}): {}", statusCode.value(), ex.message, ex)
+            log.error("Spring MVC 5xx error ({}): {}", statusCode.value(), cause.message, cause)
         }
 
         return ResponseEntity.status(statusCode).body(ApiErrorDto(error = error, message = message))

@@ -36,6 +36,9 @@ class SecurityConfig {
                     // Error handling
                     .requestMatchers("/error").permitAll()
 
+                    // Container health probes (blocked externally by Caddy)
+                    .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
+
                     // Swagger & OpenAPI documentation
                     .requestMatchers(
                         "/v3/api-docs/**",

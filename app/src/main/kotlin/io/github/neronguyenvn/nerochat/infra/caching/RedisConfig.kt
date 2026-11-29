@@ -17,21 +17,24 @@ class RedisConfig {
     fun cacheManager(
         redissonClient: RedissonClient
     ): CacheManager {
-        val config = mapOf(
-            CacheNames.MESSAGES to CacheConfig(
-                MESSAGES_TTL.toMillis(),
-                MESSAGES_MAX_IDLE.toMillis()
-            )
-        )
-
         return RedissonSpringCacheManager(
             redissonClient,
-            config
+            cacheConfigMap()
         )
     }
+
+    internal fun cacheConfigMap(): Map<String, CacheConfig> = mapOf(
+        CacheNames.MESSAGES to CacheConfig(
+            MESSAGES_TTL.toMillis(),
+            MESSAGES_MAX_IDLE.toMillis()
+        ).apply {
+            maxSize = MESSAGES_MAX_SIZE
+        }
+    )
 
     private companion object {
         val MESSAGES_TTL: Duration = Duration.ofMinutes(30)
         val MESSAGES_MAX_IDLE: Duration = Duration.ZERO
+        const val MESSAGES_MAX_SIZE = 200
     }
 }
