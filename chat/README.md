@@ -18,7 +18,8 @@ Chat room and message management, direct/group room provisioning, real-time auth
 ## Invariants
 - Depends on `:common` and `:contract:chat`. Never imports `:user` or `:notification`.
 - `/ws/chat` handshakes validate JWT access tokens from `Authorization: Bearer <token>` and reject invalid tokens with `POLICY_VIOLATION (1008)`.
-- WebSocket sessions are wrapped in `ConcurrentWebSocketSessionDecorator` to prevent concurrent write corruption.
+- WebSocket sessions are wrapped in `ConcurrentWebSocketSessionDecorator` to prevent concurrent write corruption, with
+  server pings every `30s` and `70s` pong timeout (`SESSION_NOT_RELIABLE`).
 - Messages must be persisted to PostgreSQL before WebSocket broadcast.
 
 ## Side Effects

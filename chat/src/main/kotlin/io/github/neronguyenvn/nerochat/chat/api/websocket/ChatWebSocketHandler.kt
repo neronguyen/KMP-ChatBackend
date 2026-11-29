@@ -16,33 +16,45 @@ import io.github.neronguyenvn.nerochat.service.JwtService
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import org.slf4j.LoggerFactory
+import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.HttpHeaders
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
 import org.springframework.transaction.event.TransactionPhase
 import org.springframework.transaction.event.TransactionalEventListener
-import org.springframework.web.socket.CloseStatus
-import org.springframework.web.socket.PingMessage
-import org.springframework.web.socket.PongMessage
-import org.springframework.web.socket.TextMessage
-import org.springframework.web.socket.WebSocketSession
+import org.springframework.web.socket.*
 import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorator
 import org.springframework.web.socket.handler.TextWebSocketHandler
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 
 @Component
-class ChatWebSocketHandler(
+class ChatWebSocketHandler internal constructor(
     private val chatRoomService: ChatRoomService,
     private val chatMessageService: ChatMessageService,
     private val jwtService: JwtService,
-    private val json: Json = ContractJson
+    private val json: Json = ContractJson,
+    private val clockMillis: () -> Long = System::currentTimeMillis
 ) : TextWebSocketHandler() {
 
-    private data class UserSession(
+    @Autowired
+    constructor(
+        chatRoomService: ChatRoomService,
+        chatMessageService: ChatMessageService,
+        jwtService: JwtService,
+        json: Json
+    ) : this(
+        chatRoomService = chatRoomService,
+        chatMessageService = chatMessageService,
+        jwtService = jwtService,
+        json = json,
+        clockMillis = System::currentTimeMillis
+    )
+
+    private inner class UserSession(
         val userId: UserId,
         val session: WebSocketSession,
-        var lastPongTimestamp: AtomicLong = AtomicLong(System.currentTimeMillis())
+        var lastPongTimestamp: AtomicLong = AtomicLong(clockMillis())
     )
 
     private val logger = LoggerFactory.getLogger(javaClass)
@@ -126,8 +138,8 @@ class ChatWebSocketHandler(
     }
 
     @Scheduled(fixedDelay = PING_INTERVAL_MS)
-    private fun pingClients() {
-        val currentTime = System.currentTimeMillis()
+    internal fun pingClients() {
+        val currentTime = clockMillis()
         val sessionsToClose = mutableListOf<String>()
 
         sessionsById.entries.forEach { (sessionId, userSession) ->
@@ -161,7 +173,7 @@ class ChatWebSocketHandler(
     }
 
     override fun handlePongMessage(session: WebSocketSession, message: PongMessage) {
-        sessionsById[session.id]?.lastPongTimestamp?.set(System.currentTimeMillis())
+        sessionsById[session.id]?.lastPongTimestamp?.set(clockMillis())
         logger.debug("Received pong from ${session.id}")
     }
 
@@ -386,6 +398,6 @@ class ChatWebSocketHandler(
 
     companion object {
         private const val PING_INTERVAL_MS = 30_000L
-        private const val PONG_TIMEOUT_MS = 30_000L
+        private const val PONG_TIMEOUT_MS = 70_000L
     }
 }

@@ -6,22 +6,31 @@ import io.github.neronguyenvn.nerochat.contract.error.ApiErrorDto
 import io.github.neronguyenvn.nerochat.contract.error.CommonServerError
 import io.github.neronguyenvn.nerochat.domain.exception.RateLimitExceededException
 import io.github.neronguyenvn.nerochat.domain.exception.UnauthorizedException
+import jakarta.servlet.ServletException
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.springframework.beans.TypeMismatchException
 import org.springframework.core.MethodParameter
 import org.springframework.http.HttpHeaders
+import org.springframework.http.HttpMethod
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.http.converter.HttpMessageNotReadableException
 import org.springframework.mock.http.MockHttpInputMessage
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
+import org.springframework.test.web.servlet.setup.MockMvcBuilders
 import org.springframework.validation.BeanPropertyBindingResult
 import org.springframework.validation.FieldError
 import org.springframework.web.ErrorResponseException
 import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.web.bind.MissingServletRequestParameterException
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
 import org.springframework.web.server.ResponseStatusException
+import org.springframework.web.servlet.resource.NoResourceFoundException
 
 class CommonExceptionHandlerTest {
 
@@ -198,5 +207,34 @@ class CommonExceptionHandlerTest {
         assertNotNull(response.body)
         assertEquals(CommonServerError.InternalServerError.code, response.body?.error)
         assertEquals("An unexpected error occurred", response.body?.message)
+    }
+
+    @Test
+    fun `handles NoResourceFoundException with 404 status via Spring MVC dispatch`() {
+        val mockMvc = MockMvcBuilders.standaloneSetup(MissingResourceStubController())
+            .setControllerAdvice(handler)
+            .build()
+
+        mockMvc.perform(get("/v3/api-docs"))
+            .andExpect(status().isNotFound)
+            .andExpect(jsonPath("$.error").value(CommonServerError.BadRequest.code.value))
+    }
+
+    @Test
+    fun `treats non-ErrorResponse ServletException as 500 internal server error`() {
+        val response = handler.onServletException(ServletException("Internal filter failure"))
+
+        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.statusCode)
+        assertNotNull(response.body)
+        assertEquals(CommonServerError.InternalServerError.code, response.body?.error)
+        assertEquals("An unexpected error occurred", response.body?.message)
+    }
+
+    @RestController
+    private class MissingResourceStubController {
+        @GetMapping("/v3/api-docs")
+        fun triggerMissingResource() {
+            throw NoResourceFoundException(HttpMethod.GET, "/v3/api-docs", "v3/api-docs")
+        }
     }
 }

@@ -1,5 +1,7 @@
 package io.github.neronguyenvn.nerochat.api.docs
 
+import com.fasterxml.jackson.core.util.DefaultIndenter
+import com.fasterxml.jackson.core.util.DefaultPrettyPrinter
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.databind.SerializationFeature
 import io.swagger.v3.oas.models.OpenAPI
@@ -8,11 +10,15 @@ import io.swagger.v3.oas.models.PathItem
 import io.swagger.v3.oas.models.media.ArraySchema
 import io.swagger.v3.oas.models.media.Schema
 import io.swagger.v3.oas.models.responses.ApiResponse
-import java.util.UUID
+import java.util.*
 
 object PostmanCollectionGenerator {
 
-    private val objectMapper = ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT)
+    private val objectMapper = ObjectMapper()
+        .enable(SerializationFeature.INDENT_OUTPUT)
+        .setDefaultPrettyPrinter(
+            DefaultPrettyPrinter().withObjectIndenter(DefaultIndenter("  ", "\n"))
+        )
 
     fun generate(openApi: OpenAPI, baseUrl: String = "http://localhost:8080"): String {
         val collectionMap = linkedMapOf<String, Any?>()
