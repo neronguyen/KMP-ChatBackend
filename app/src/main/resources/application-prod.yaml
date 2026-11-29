@@ -1,4 +1,21 @@
+server:
+  tomcat:
+    threads:
+      max: 16
+      min-spare: 4
+
 spring:
+  datasource:
+    hikari:
+      minimum-idle: ${HIKARI_MIN_IDLE:0}
+      maximum-pool-size: ${HIKARI_MAX_POOL_SIZE:4}
+      idle-timeout: ${HIKARI_IDLE_TIMEOUT:60000}
+      max-lifetime: ${HIKARI_MAX_LIFETIME:300000}
+      connection-timeout: ${HIKARI_CONNECTION_TIMEOUT:20000}
+      keepalive-time: ${HIKARI_KEEPALIVE_TIME:0}
+      data-source-properties:
+        tcpKeepAlive: ${HIKARI_TCP_KEEPALIVE:false}
+
   jpa:
     hibernate:
       ddl-auto: ${JPA_DDL_AUTO:validate}
@@ -9,6 +26,31 @@ spring:
       hibernate:
         hbm2ddl:
           create_namespaces: ${JPA_CREATE_NAMESPACES:false}
+
+  rabbitmq:
+    listener:
+      simple:
+        max-concurrency: ${RABBITMQ_MAX_CONCURRENCY:1}
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+      group:
+        readiness:
+          include: readinessState,db,redis,rabbit
 
 jwt:
   expiration-minutes: 15

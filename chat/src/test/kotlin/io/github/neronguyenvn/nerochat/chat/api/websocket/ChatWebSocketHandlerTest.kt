@@ -23,6 +23,8 @@ import org.junit.jupiter.api.Test
 import org.mockito.ArgumentCaptor
 import org.mockito.Mockito.*
 import org.springframework.http.HttpHeaders
+import org.springframework.web.socket.CloseStatus
+import org.springframework.web.socket.PingMessage
 import org.springframework.web.socket.TextMessage
 import org.springframework.web.socket.WebSocketSession
 import java.util.*
@@ -300,5 +302,39 @@ class ChatWebSocketHandlerTest {
         assertEquals(userId.value, joinedEvent.addedBy?.userId)
         assertEquals("user@example.com", joinedEvent.addedBy?.email)
         assertEquals("User", joinedEvent.addedBy?.displayName)
+    }
+
+    @Test
+    fun `pingClients keeps session open at 35s and closes with SESSION_NOT_RELIABLE at 71s`() {
+        var nowMillis = 1_000_000L
+        val timedHandler = ChatWebSocketHandler(
+            chatRoomService = chatRoomService,
+            chatMessageService = chatMessageService,
+            jwtService = jwtService,
+            json = json,
+            clockMillis = { nowMillis }
+        )
+        val timedSession = mock(WebSocketSession::class.java)
+        val headers = HttpHeaders().apply {
+            add(HttpHeaders.AUTHORIZATION, token)
+        }
+        `when`(timedSession.id).thenReturn("timed-session-1")
+        `when`(timedSession.handshakeHeaders).thenReturn(headers)
+        `when`(timedSession.isOpen).thenReturn(true)
+
+        timedHandler.afterConnectionEstablished(timedSession)
+
+        // Advance 35s (> old 30s timeout, < new 70s timeout): session stays open and receives PingMessage
+        nowMillis += 35_000L
+        timedHandler.pingClients()
+        verify(timedSession).sendMessage(any(PingMessage::class.java))
+        verify(timedSession, never()).close(any())
+
+        // Advance to 71s total (> 70s timeout): session closes with SESSION_NOT_RELIABLE
+        nowMillis += 36_000L
+        timedHandler.pingClients()
+        verify(timedSession).close(
+            argThat { status -> status.code == CloseStatus.SESSION_NOT_RELIABLE.code }
+        )
     }
 }
